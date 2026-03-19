@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>Персональные рекомендации по вашим 5 любимым фильмам</h1>
+    <p>Выберите пять реальных фильмов, а затем улучшайте профиль лайками, оценками, статусами просмотра и персональными фильтрами. Сервис строит embedding-профиль вкуса и объясняет каждую рекомендацию.</p>
+    {% if current_user %}
+      <div class="actions"><a class="primary" href="/favorites">Заполнить любимые фильмы</a><a class="secondary" href="/recommendations">Открыть рекомендации</a><a class="secondary" href="/profile">Посмотреть профиль вкуса</a></div>
+    {% else %}
+      <div class="actions"><a class="primary" href="/register">Начать</a><a class="secondary" href="/login">У меня уже есть аккаунт</a></div>
+    {% endif %}
+  </div>
+</section>
+{% if current_user %}
+<div class="card">
+  <div class="section-head"><h2>Ваши любимые фильмы</h2><a class="secondary" href="/favorites">Изменить</a></div>
+  {% if favorites %}
+    <div class="favorite-row">{% for fav in favorites %}<div class="mini-chip">{{ fav.rank }}. {{ fav.movie.title }}</div>{% endfor %}</div>
+  {% else %}<p>Пока ничего не выбрано. Добавьте до 5 любимых фильмов.</p>{% endif %}
+</div>
+{% if profile %}
+<div class="card stats-grid">
+  <div><h3>Любимые жанры</h3><div class="favorite-row">{% for genre in profile.dominant_genres %}<span class="mini-chip">{{ genre }}</span>{% endfor %}</div></div>
+  <div><h3>Средний период</h3><p class="muted">{{ profile.avg_year or '—' }}</p></div>
+  <div><h3>Характер профиля</h3><div class="stack gap-8">{% for tag in profile.mood_tags %}<span class="mini-chip">{{ tag }}</span>{% endfor %}</div></div>
+</div>
+{% endif %}
+{% endif %}
+<section>
+  <div class="section-head"><h2>Фильмы из локального каталога</h2><p class="muted">Каталог строится на реальных данных TMDB и расширяется при первоначальной загрузке.</p></div>
+  <div class="grid cards-grid">
+    {% for movie in movies %}
+      <article class="movie-card">
+        {% if movie.poster_url %}<img src="{{ movie.poster_url }}" alt="{{ movie.title }}">{% else %}<div class="poster-placeholder">Нет постера</div>{% endif %}
+        <div class="movie-card-body">
+          <h3>{{ movie.title }}</h3>
+          <p class="muted small">{{ movie.release_year or '—' }} · {{ ", ".join(movie.genres or []) }}</p>
+          <p>{{ (movie.overview or 'Описание отсутствует')[:220] }}{% if movie.overview and movie.overview|length > 220 %}…{% endif %}</p>
+          {% if current_user %}<div class="actions"><a class="secondary" href="/similar/{{ movie.id }}">20 похожих</a><a class="secondary" href="/favorites?q={{ movie.title }}">Найти в каталоге</a></div>{% endif %}
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

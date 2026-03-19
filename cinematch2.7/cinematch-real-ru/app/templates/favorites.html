@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero compact"><div><h1>Выберите 5 любимых фильмов</h1><p>Это главный якорь вашего вкусового профиля. Лайки, оценки и статусы просмотра только мягко уточняют рекомендации.</p></div></section>
+<div class="two-col">
+  <section class="card">
+    <h2>Мой список</h2>
+    {% if error %}<p class="error-text">{{ error }}</p>{% endif %}
+    {% if favorites %}
+      <ol class="favorite-list">{% for fav in favorites %}<li><div><strong>{{ fav.movie.title }}</strong><div class="muted small">{{ fav.movie.release_year or '—' }} · {{ ", ".join(fav.movie.genres or []) }}</div></div><form method="post" action="/favorites/remove/{{ fav.movie_id }}"><button class="secondary" type="submit">Удалить</button></form></li>{% endfor %}</ol>
+      <p class="muted">Сейчас выбрано: {{ favorites|length }}/5</p>
+      <div class="actions"><a class="primary" href="/recommendations">Получить рекомендации</a><a class="secondary" href="/profile">Посмотреть профиль вкуса</a></div>
+    {% else %}<p>Пока пусто. Добавьте хотя бы один фильм, лучше — все пять.</p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>{% if is_curated_mode %}Подборка 100 фильмов для выбора{% else %}Поиск по каталогу{% endif %}</h2>
+    <p class="muted">{% if is_curated_mode %}Здесь закреплена подборка популярных реальных фильмов: Marvel, фантастика, экшен, драмы, комедии и хорроры.{% else %}Поиск понимает русские и оригинальные названия, франшизы, годы и частичные совпадения.{% endif %}</p>
+    <form method="get" class="search-form search-form-wide"><input type="text" name="q" value="{{ query }}" placeholder="Например: Interstellar, Parasite, Avatar"><button class="primary" type="submit">Искать</button>{% if query %}<a class="secondary" href="/favorites">Сбросить</a>{% endif %}</form>
+    <div class="grid cards-grid compact-grid">
+      {% if search_results %}
+        {% for movie in search_results %}
+        <article class="movie-card compact-card">
+          {% if movie.poster_url %}<img src="{{ movie.poster_url }}" alt="{{ movie.title }}">{% endif %}
+          <div class="movie-card-body">
+            <h3>{{ movie.title }}</h3>
+            <p class="muted small">{{ movie.release_year or '—' }} · {{ ", ".join(movie.genres or []) }}</p>
+            <p>{{ (movie.overview or 'Описание отсутствует')[:150] }}{% if movie.overview and movie.overview|length > 150 %}…{% endif %}</p>
+            <div class="actions">{% if movie.id in favorite_movie_ids %}<span class="mini-chip">Уже в любимых</span>{% else %}<form method="post" action="/favorites/add/{{ movie.id }}"><button class="primary" type="submit">Добавить</button></form>{% endif %}<a class="secondary" href="/similar/{{ movie.id }}">20 похожих</a></div>
+          </div>
+        </article>
+        {% endfor %}
+      {% else %}<p>Фильмы не найдены. Попробуйте другой запрос.</p>{% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

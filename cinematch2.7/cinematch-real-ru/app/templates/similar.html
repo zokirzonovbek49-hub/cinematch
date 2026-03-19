@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero compact"><div><h1>20 похожих фильмов</h1><p>Подборка построена относительно фильма <strong>{{ seed_movie.title }}</strong> по семантической близости описаний и жанров.</p></div></section>
+<div class="card"><div class="favorite-row"><span class="mini-chip">Якорный фильм: {{ seed_movie.title }}</span><span class="mini-chip">{{ seed_movie.release_year or '—' }}</span>{% for genre in seed_movie.genres or [] %}<span class="mini-chip">{{ genre }}</span>{% endfor %}</div></div>
+<div class="grid cards-grid">
+  {% for item in recommendations %}
+  <article class="movie-card">
+    {% if item.movie.poster_url %}<img src="{{ item.movie.poster_url }}" alt="{{ item.movie.title }}">{% endif %}
+    <div class="movie-card-body">
+      <h3>{{ item.movie.title }}</h3>
+      <p class="muted small">{{ item.movie.release_year or '—' }} · {{ ", ".join(item.movie.genres or []) }}</p>
+      <p>{{ (item.movie.overview or 'Описание отсутствует')[:180] }}{% if item.movie.overview and item.movie.overview|length > 180 %}…{% endif %}</p>
+      <div class="chip-row">{% for chip in item.explanation_chips or [] %}<span class="mini-chip">{{ chip }}</span>{% endfor %}</div>
+      <div class="reason-box"><strong>Почему похоже:</strong><p>{{ item.reason }}</p></div>
+      <div class="actions wrap-actions"><form method="post" action="/feedback/{{ item.movie.id }}/like"><button class="primary" type="submit">👍 Нравится</button></form><form method="post" action="/feedback/{{ item.movie.id }}/want"><button class="secondary" type="submit">📌 Хочу посмотреть</button></form><a class="secondary" href="/similar/{{ item.movie.id }}">Похожие на этот</a></div>
+      {% if interaction_map.get(item.movie.id) %}<p class="muted small">Ваш статус: {{ status_labels.get(interaction_map[item.movie.id].status or ('liked' if interaction_map[item.movie.id].liked else ''), 'Без статуса') }}</p>{% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}

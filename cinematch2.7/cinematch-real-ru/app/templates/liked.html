@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero compact"><div><h1>Лайкнутые фильмы</h1><p>Здесь собраны фильмы, которым вы поставили «Нравится». Можно убрать лайк, перевести фильм в другой статус и запланировать просмотр с напоминанием.</p></div></section>
+{% if planned %}<div class="card success-card">План просмотра сохранён.</div>{% endif %}
+{% if removed %}<div class="card">Лайк снят и активные планы просмотра для фильма отключены.</div>{% endif %}
+<section class="card">
+  <div class="section-head"><div><h2>Ваши лайки</h2><p class="muted">Всего: {{ liked_items|length }}</p></div><a class="secondary" href="/library">Открыть всю библиотеку</a></div>
+  {% if liked_items %}
+    <div class="grid liked-grid">
+      {% for item in liked_items %}
+      {% set plan = plan_map.get(item.movie_id) %}
+      <article class="movie-card liked-card">
+        {% if item.movie.poster_url %}<img src="{{ item.movie.poster_url }}" alt="{{ item.movie.title }}">{% else %}<div class="poster-placeholder liked-poster-placeholder">Нет постера</div>{% endif %}
+        <div class="movie-card-body">
+          <h3>{{ item.movie.title }}</h3>
+          <p class="muted small">{{ item.movie.release_year or '—' }} · {{ ", ".join(item.movie.genres or []) }}</p>
+          <p>{{ (item.movie.overview or 'Описание отсутствует')[:160] }}{% if item.movie.overview and item.movie.overview|length > 160 %}…{% endif %}</p>
+          <div class="chip-row"><span class="mini-chip">Статус: {{ status_labels.get(item.status or ('liked' if item.liked else ''), 'Нравится') }}</span>{% if item.rating %}<span class="mini-chip">Оценка {{ item.rating }}/10</span>{% endif %}{% if plan %}<span class="mini-chip plan-chip">План: {{ plan.scheduled_for.strftime('%d.%m.%Y %H:%M') }}</span>{% endif %}</div>
+          <div class="actions wrap-actions"><form method="post" action="/liked/remove/{{ item.movie_id }}"><button class="secondary" type="submit">Убрать из лайкнутых</button></form><button class="secondary open-plan-modal" type="button" data-movie-id="{{ item.movie_id }}" data-movie-title="{{ item.movie.title }}">Запланировать просмотр</button><form method="post" action="/status/{{ item.movie_id }}/watching"><button class="secondary" type="submit">Смотрю</button></form><form method="post" action="/status/{{ item.movie_id }}/watched"><button class="secondary" type="submit">Уже посмотрел</button></form><a class="secondary" href="/similar/{{ item.movie_id }}">20 похожих</a></div>
+          <form method="post" action="/rate/{{ item.movie_id }}" class="rating-form"><label><span>Оценка</span><select name="rating">{% for value in range(1, 11) %}<option value="{{ value }}" {% if item.rating == value %}selected{% endif %}>{{ value }}/10</option>{% endfor %}</select></label><button class="secondary" type="submit">Сохранить</button></form>
+          {% if plan %}<div class="actions wrap-actions"><a class="secondary" href="/watch-plans/{{ plan.id }}.ics">Добавить в календарь (.ics)</a><form method="post" action="/watch-plans/{{ plan.id }}/cancel"><button class="secondary" type="submit">Отменить план</button></form></div>{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  {% else %}<p>У вас пока нет лайкнутых фильмов. Откройте рекомендации и отметьте то, что нравится.</p>{% endif %}
+</section>
+<section class="card">
+  <div class="section-head"><h2>Запланированные просмотры</h2><p class="muted">Напоминание может сработать как браузерное уведомление и как toast внутри страницы.</p></div>
+  {% if future_plans %}
+    <div class="stack gap-16">{% for plan in future_plans %}<div class="plan-row"><div><strong>{{ plan.movie.title }}</strong><div class="muted small">Просмотр: {{ plan.scheduled_for.strftime('%d.%m.%Y %H:%M') }} · Напомнить за {{ plan.remind_before_minutes }} мин · {{ repeat_labels.get(plan.repeat_rule, 'Без повтора') }}</div></div><div class="actions wrap-actions"><a class="secondary" href="/watch-plans/{{ plan.id }}.ics">.ics</a><form method="post" action="/watch-plans/{{ plan.id }}/cancel"><button class="secondary" type="submit">Отменить</button></form></div></div>{% endfor %}</div>
+  {% else %}<p class="muted">Активных планов пока нет.</p>{% endif %}
+</section>
+<div id="plan-modal" class="modal-backdrop" hidden aria-hidden="true"><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="plan-modal-title"><div class="section-head"><div><h2 id="plan-modal-title">Запланировать просмотр</h2><p class="muted" id="plan-modal-subtitle">Выберите дату, время и параметры напоминания.</p></div><button id="modal-close" class="icon-close" type="button" aria-label="Закрыть">✕</button></div><form id="plan-form" method="post"><label><span>Дата и время просмотра</span><input type="datetime-local" name="scheduled_for" required min="{{ now_iso }}"></label><label><span>Напомнить заранее</span><select name="remind_before_minutes"><option value="0">Точно в момент просмотра</option><option value="15">За 15 минут</option><option value="30">За 30 минут</option><option value="60">За 1 час</option><option value="1440">За 1 день</option></select></label><label><span>Повтор</span><select name="repeat_rule"><option value="none">Без повтора</option><option value="daily">Каждый день</option><option value="weekly">Каждую неделю</option></select></label><div class="actions modal-actions"><button class="primary" type="submit">Сохранить план</button><button class="secondary" type="button" id="modal-cancel">Отмена</button></div></form></div></div>
+<div id="plan-toast" class="toast" hidden></div>
+<script>
+(() => {
+  const modal = document.getElementById('plan-modal');
+  const planForm = document.getElementById('plan-form');
+  const subtitle = document.getElementById('plan-modal-subtitle');
+  const toast = document.getElementById('plan-toast');
+  const openModal = (movieId, movieTitle) => { planForm.action = `/liked/plan/${movieId}`; subtitle.textContent = `Настройте просмотр для фильма «${movieTitle}».`; modal.hidden = false; modal.setAttribute('aria-hidden', 'false'); };
+  const closeModal = () => { modal.hidden = true; modal.setAttribute('aria-hidden', 'true'); };
+  document.querySelectorAll('.open-plan-modal').forEach((button) => button.addEventListener('click', async () => { if ('Notification' in window && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch (e) {} } openModal(button.dataset.movieId, button.dataset.movieTitle); }));
+  document.getElementById('modal-close').addEventListener('click', closeModal);
+  document.getElementById('modal-cancel').addEventListener('click', closeModal);
+  modal.addEventListener('click', (event) => { if (event.target === modal) closeModal(); });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !modal.hidden) closeModal(); });
+  const showToast = (message) => { toast.textContent = message; toast.hidden = false; clearTimeout(window.__toastTimer); window.__toastTimer = setTimeout(() => { toast.hidden = true; }, 9000); };
+  const notifyPlan = async (plan) => { const message = `Напоминание: вы планировали посмотреть «${plan.movie_title}».`; showToast(message); if ('Notification' in window && Notification.permission === 'granted') { try { new Notification('CineMatch — напоминание', { body: message }); } catch (e) {} } try { await fetch(`/api/watch-plans/${plan.id}/ack`, { method: 'POST' }); } catch (e) {} };
+  const duePlans = {{ due_plans_payload | default([], true) | tojson }};
+  const futurePlans = {{ future_plans_payload | default([], true) | tojson }};
+  duePlans.forEach((plan) => notifyPlan(plan));
+  futurePlans.forEach((plan) => { const delay = new Date(plan.trigger_at).getTime() - Date.now(); if (delay > 0 && delay < 2147483647) { setTimeout(() => notifyPlan(plan), delay); } });
+})();
+</script>
+{% endblock %}

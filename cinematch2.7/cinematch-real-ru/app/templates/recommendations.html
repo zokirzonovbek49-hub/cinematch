@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero compact"><div><h1>Рекомендации для вас</h1><p>Алгоритм усредняет эмбеддинги ваших любимых фильмов, учитывает лайки, оценки и статусы просмотра, а затем показывает 20 наиболее близких фильмов по cosine similarity.</p></div></section>
+<div class="two-col recommender-layout">
+  <section class="card filters-card">
+    <h2>Фильтры выдачи</h2>
+    <form method="get" class="stack gap-16">
+      <label><span>Жанр</span><select name="genre"><option value="">Любой жанр</option>{% for genre in genres %}<option value="{{ genre }}" {% if filters.genre == genre %}selected{% endif %}>{{ genre }}</option>{% endfor %}</select></label>
+      <div class="inline-fields"><label><span>Год от</span><input type="number" name="year_from" value="{{ filters.year_from or '' }}" placeholder="2010"></label><label><span>Год до</span><input type="number" name="year_to" value="{{ filters.year_to or '' }}" placeholder="2025"></label></div>
+      <label><span>Минимальный рейтинг TMDB</span><input type="number" step="0.1" min="0" max="10" name="min_vote" value="{{ filters.min_vote or '' }}" placeholder="7.0"></label>
+      <label class="checkbox-line"><input type="checkbox" name="exclude_watched" value="1" {% if filters.exclude_watched %}checked{% endif %}> Исключить просмотренные</label>
+      <label class="checkbox-line"><input type="checkbox" name="only_with_poster" value="1" {% if filters.only_with_poster %}checked{% endif %}> Только с постером</label>
+      <div class="actions"><button class="primary" type="submit">Обновить рекомендации</button><a class="secondary" href="/recommendations">Сбросить</a></div>
+    </form>
+    <div class="divider"></div>
+    <h3>Ваш профиль строится по фильмам</h3>
+    <div class="favorite-row">{% for fav in favorites %}<div class="mini-chip">{{ fav.movie.title }}</div>{% endfor %}</div>
+    {% if session_id %}<p class="muted small">Сессия рекомендаций #{{ session_id }} сохранена в истории.</p>{% endif %}
+  </section>
+  <section>
+    {% if error %}<div class="card"><p class="error-text">{{ error }}</p></div>{% endif %}
+    <div class="grid cards-grid">
+      {% for item in recommendations %}
+      <article class="movie-card">
+        {% if item.movie.poster_url %}<img src="{{ item.movie.poster_url }}" alt="{{ item.movie.title }}">{% endif %}
+        <div class="movie-card-body">
+          <h3>{{ item.movie.title }}</h3>
+          <p class="muted small">{{ item.movie.release_year or '—' }} · {{ ", ".join(item.movie.genres or []) }}{% if item.movie.vote_average %} · TMDB {{ '%.1f'|format(item.movie.vote_average) }}{% endif %}</p>
+          <p>{{ (item.movie.overview or 'Описание отсутствует')[:180] }}{% if item.movie.overview and item.movie.overview|length > 180 %}…{% endif %}</p>
+          <div class="chip-row">{% for chip in item.explanation_chips or [] %}<span class="mini-chip">{{ chip }}</span>{% endfor %}</div>
+          <div class="reason-box"><strong>Почему рекомендовано:</strong><p>{{ item.reason }}</p>{% if item.shared_genres %}<p class="muted small">Общие жанры: {{ ", ".join(item.shared_genres) }}</p>{% endif %}{% if item.key_themes %}<p class="muted small">Ключевые темы: {{ ", ".join(item.key_themes) }}</p>{% endif %}</div>
+          <div class="actions wrap-actions"><form method="post" action="/feedback/{{ item.movie.id }}/like"><button class="primary" type="submit">👍 Нравится</button></form><form method="post" action="/feedback/{{ item.movie.id }}/want"><button class="secondary" type="submit">📌 Хочу посмотреть</button></form><form method="post" action="/feedback/{{ item.movie.id }}/watched"><button class="secondary" type="submit">✅ Уже посмотрел</button></form><form method="post" action="/feedback/{{ item.movie.id }}/hide"><button class="secondary" type="submit">🙈 Скрыть</button></form><a class="secondary" href="/similar/{{ item.movie.id }}">20 похожих</a></div>
+          <form method="post" action="/rate/{{ item.movie.id }}" class="rating-form"><label><span>Оценка</span><select name="rating">{% set current_rating = interaction_map.get(item.movie.id).rating if interaction_map.get(item.movie.id) else None %}{% for value in range(1, 11) %}<option value="{{ value }}" {% if current_rating == value %}selected{% endif %}>{{ value }}/10</option>{% endfor %}</select></label><button class="secondary" type="submit">Сохранить оценку</button></form>
+          {% if interaction_map.get(item.movie.id) %}<p class="muted small">Ваш статус: {{ status_labels.get(interaction_map[item.movie.id].status or ('liked' if interaction_map[item.movie.id].liked else ''), 'Без статуса') }}{% if interaction_map[item.movie.id].rating %} · Оценка {{ interaction_map[item.movie.id].rating }}/10{% endif %}</p>{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

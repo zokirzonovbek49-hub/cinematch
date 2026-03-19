@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ app_name }}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/">🎬 {{ app_name }}</a>
+      <nav class="nav">
+        <a href="/">Главная</a>
+        <a href="/search">Поиск</a>
+        {% if current_user %}
+          <a href="/favorites">Мои 5 фильмов</a>
+          <a href="/recommendations">Рекомендации</a>
+          <a href="/liked">Лайкнутые</a>
+          <a href="/library">Библиотека</a>
+          <a href="/profile">Профиль вкуса</a>
+          <a href="/history">История</a>
+          <span class="muted">{{ current_user.email }}</span>
+          <form method="post" action="/logout" class="inline-form"><button class="link-button" type="submit">Выйти</button></form>
+        {% else %}
+          <a href="/login">Войти</a>
+          <a href="/register" class="pill">Регистрация</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <main class="container page">{% block content %}{% endblock %}</main>
+</body>
+</html>

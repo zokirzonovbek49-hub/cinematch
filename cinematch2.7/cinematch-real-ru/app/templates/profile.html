@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero compact"><div><h1>Профиль вкуса</h1><p>Эта страница визуализирует, из чего состоит ваш вкус: какие жанры доминируют, к каким франшизам вы тяготеете и как распределяются ваши статусы фильмов.</p></div></section>
+<div class="grid profile-grid">
+  <section class="card"><h2>Мои 5 любимых</h2><div class="favorite-row">{% for fav in favorites %}<span class="mini-chip">{{ fav.rank }}. {{ fav.movie.title }}</span>{% endfor %}</div></section>
+  <section class="card"><h2>Любимые жанры</h2><div class="favorite-row">{% for genre in dominant_genres %}<span class="mini-chip">{{ genre }}</span>{% endfor %}</div></section>
+  <section class="card"><h2>Франшизы и серии</h2>{% if franchises %}<div class="favorite-row">{% for franchise in franchises %}<span class="mini-chip">{{ franchise }}</span>{% endfor %}</div>{% else %}<p class="muted">Пока недостаточно данных.</p>{% endif %}</section>
+  <section class="card"><h2>Средний год любимых фильмов</h2><p class="profile-metric">{{ avg_year or '—' }}</p></section>
+</div>
+<section class="card"><h2>Как система описывает ваш вкус</h2><div class="favorite-row">{% for tag in mood_tags %}<span class="mini-chip">{{ tag }}</span>{% endfor %}</div></section>
+<section class="card"><h2>Статусы в библиотеке</h2><div class="stats-grid">{% for key, label in [("liked", "Нравится"), ("want_watch", "Хочу посмотреть"), ("watching", "Смотрю"), ("watched", "Уже посмотрел"), ("disliked", "Не понравилось"), ("hidden", "Скрыто") ] %}<div class="metric-card"><strong>{{ label }}</strong><div class="profile-metric small-metric">{{ status_counts.get(key, 0) }}</div></div>{% endfor %}</div></section>
+{% endblock %}

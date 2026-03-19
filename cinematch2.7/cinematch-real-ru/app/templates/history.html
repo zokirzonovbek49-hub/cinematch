@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero compact"><div><h1>История рекомендаций</h1><p>Здесь сохраняются ваши прошлые выдачи. Это помогает сравнивать, как меняется профиль после лайков, оценок и статусов просмотра.</p></div></section>
+{% if sessions %}
+  {% for session in sessions %}
+  <section class="card"><div class="section-head"><div><h2>Сессия #{{ session.id }}</h2><p class="muted">{{ session.generated_at.strftime('%d.%m.%Y %H:%M:%S') }}</p></div><div class="chip-row">{% if session.filters_json %}{% for key, value in session.filters_json.items() %}<span class="mini-chip">{{ key }}: {{ value }}</span>{% endfor %}{% else %}<span class="mini-chip">Без фильтров</span>{% endif %}</div></div><div class="grid compact-grid cards-grid">{% for entry in session.entries[:10] %}<article class="movie-card compact-card">{% if entry.movie.poster_url %}<img src="{{ entry.movie.poster_url }}" alt="{{ entry.movie.title }}">{% endif %}<div class="movie-card-body"><h3>#{{ entry.rank }} · {{ entry.movie.title }}</h3><p class="muted small">Скор: {{ '%.3f'|format(entry.score) }}</p>{% if entry.matched_favorite_title %}<p class="muted small">Похоже на: {{ entry.matched_favorite_title }}</p>{% endif %}<p>{{ (entry.reason or 'Объяснение не сохранено')[:180] }}{% if entry.reason and entry.reason|length > 180 %}…{% endif %}</p></div></article>{% endfor %}</div></section>
+  {% endfor %}
+{% else %}<div class="card"><p>Пока история пуста. Откройте страницу рекомендаций, чтобы первая сессия сохранилась.</p></div>{% endif %}
+{% endblock %}

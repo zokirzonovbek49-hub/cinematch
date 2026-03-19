@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>Первый запуск: загрузим реальные фильмы из TMDB</h1>
+    <p>Эта версия не использует выдуманные данные. Каталог фильмов, постеры, жанры и описания загружаются из TMDB, а затем для них считаются реальные эмбеддинги через Sentence Transformers.</p>
+  </div>
+</section>
+
+<div class="card">
+  <h2>Настройка</h2>
+  <p>Вставьте ваш TMDB API Key. Если он уже указан в <code>.env</code>, приложение начнёт загрузку автоматически.</p>
+  <form id="setup-form" class="stack gap-16">
+    <label>
+      <span>TMDB API Key</span>
+      <input name="tmdb_api_key" required placeholder="Вставьте ваш ключ TMDB">
+    </label>
+    <label>
+      <span>Сколько страниц загрузить</span>
+      <input name="pages" type="number" min="3" max="20" value="12">
+    </label>
+    <button class="primary" type="submit">Загрузить реальные данные</button>
+  </form>
+  <div id="setup-status" class="status-box">
+    {% if status.message %}<p>{{ status.message }}</p>{% else %}<p>Ожидание запуска инициализации.</p>{% endif %}
+  </div>
+</div>
+
+<script>
+const form = document.getElementById('setup-form');
+const box = document.getElementById('setup-status');
+let poller = null;
+
+async function refreshStatus() {
+  const res = await fetch('/api/setup/status');
+  const data = await res.json();
+  const parts = [];
+  if (data.message) parts.push(`<p>${data.message}</p>`);
+  if (data.stage && data.total) parts.push(`<p>Этап: ${data.stage}. Прогресс: ${data.current}/${data.total}</p>`);
+  if (data.error) parts.push(`<p class="error-text">${data.error}</p>`);
+  if (data.status === 'done') {
+    parts.push('<p><a class="pill" href="/register">Перейти к регистрации</a></p>');
+    clearInterval(poller);
+  }
+  box.innerHTML = parts.join('') || '<p>Ожидание...</p>';
+}
+
+form?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const payload = Object.fromEntries(new FormData(form).entries());
+  payload.pages = Number(payload.pages || 12);
+  const res = await fetch('/api/setup/start', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    box.innerHTML = `<p class="error-text">${data.detail || 'Не удалось запустить инициализацию'}</p>`;
+    return;
+  }
+  box.innerHTML = '<p>Инициализация запущена. Не закрывайте страницу.</p>';
+  poller = setInterval(refreshStatus, 2500);
+  refreshStatus();
+});
+
+{% if status.status == 'running' %}
+poller = setInterval(refreshStatus, 2500);
+refreshStatus();
+{% endif %}
+</script>
+{% endblock %}
